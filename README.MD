@@ -46,28 +46,30 @@ Dataset ini mencakup informasi waktu, musim, hari kerja, kondisi cuaca, dan juml
 3. **EDA (Exploratory Data Analysis)** — memahami distribusi jumlah penyewaan dan pola berdasarkan waktu.
 4. **ExDA (Explorasi Data Lanjutan)** — melihat hubungan antara jumlah penyewaan dengan faktor cuaca dan variabel lainnya.
 5. **Feature Selection** — menentukan fitur yang digunakan untuk memprediksi `cnt`.
-6. **Data Splitting** — membagi data menjadi data latih dan data uji.
+6. **Data Splitting** — mengurutkan data secara kronologis berdasarkan kolom `instant`, lalu membagi 80% data awal sebagai data latih dan 20% sisanya sebagai data uji.
 7. **Model Training** — melatih Linear Regression dan Random Forest Regressor.
-8. **Model Evaluation** — membandingkan model menggunakan MAE, RMSE, dan R².
-9. **Model Saving** — menyimpan model terpilih menggunakan Joblib.
+8. **Model Evaluation** — membandingkan model menggunakan MAE, RMSE, dan R². Pada R², nilai yang lebih besar menunjukkan model yang lebih baik.
+9. **Model Saving** — menyimpan model terbaik (R² tertinggi) menggunakan Joblib, lalu memastikan model yang disimpan sesuai dengan tabel evaluasi.
 10. **Deployment Sederhana** — membuat antarmuka prediksi menggunakan Streamlit.
 
 ## 📈 Hasil Evaluasi Model
 
 Berikut hasil evaluasi kedua algoritma pada data pengujian:
 
+> **Catatan:** Angka di bawah dihasilkan dari notebook yang sudah diperbaiki, dengan data latih 13.903 baris dan data uji 3.476 baris. Pengurutan data menggunakan `instant`, sehingga batas latih dan uji bersih: data latih berakhir di `instant` 13903 dan data uji dimulai dari `instant` 13904.
+
 | Algoritma | MAE | RMSE | R² |
 |---|---:|---:|---:|
-| Linear Regression | 138.3424 | 183.1024 | 0.3090 |
-| Random Forest Regressor | 45.0257 | 70.2705 | 0.8982 |
+| Linear Regression | 138.2918 | 183.2778 | 0.3090 |
+| Random Forest Regressor | 44.9908 | 69.5573 | 0.9005 |
 
 ### 🔍 Analisis Hasil
 
 **Random Forest Regressor memberikan hasil terbaik** berdasarkan ketiga metrik evaluasi yang digunakan.
 
-- **MAE sebesar 45,03:** rata-rata selisih absolut antara prediksi dan nilai aktual sekitar 45 penyewaan sepeda.
-- **RMSE sebesar 70,27:** mengukur besar kesalahan prediksi dengan memberikan penalti lebih besar pada kesalahan yang tinggi.
-- **R² sebesar 0,8982:** model menjelaskan sekitar 89,82% variasi target pada data pengujian.
+- **MAE sebesar 44,99:** rata-rata selisih absolut antara prediksi dan nilai aktual sekitar 45 penyewaan sepeda.
+- **RMSE sebesar 69,56:** mengukur besar kesalahan prediksi dengan memberikan penalti lebih besar pada kesalahan yang tinggi.
+- **R² sebesar 0,9005:** model menjelaskan sekitar 90,05% variasi target pada data pengujian.
 
 Sebagai perbandingan, Linear Regression memperoleh R² sebesar 0,3090. Pada pengujian ini, Random Forest Regressor mampu menangkap pola data dengan lebih baik dibandingkan Linear Regression.
 
@@ -98,10 +100,14 @@ streamlit run app.py
 
 Setelah berjalan, buka alamat lokal yang ditampilkan di terminal, biasanya `http://localhost:8501`.
 
+> **Catatan ukuran file:** `model_bike.pkl` berukuran sekitar 120 MB karena Random Forest dengan 100 pohon yang tidak dibatasi kedalamannya. GitHub menolak file di atas 100 MB, jadi repository perlu memakai Git LFS untuk file ini (`git lfs track "*.pkl"`).
+
 ## 📁 Struktur Folder
 
 ```text
 bike-rental-prediction/
+├── bike_sharing_dataset.ipynb
+├── hour.csv
 ├── app.py
 ├── model_bike.pkl
 ├── fitur_bike.pkl
@@ -111,6 +117,8 @@ bike-rental-prediction/
 
 Keterangan:
 
+- `bike_sharing_dataset.ipynb`: notebook lengkap proses analisis, pelatihan, dan penyimpanan model.
+- `hour.csv`: dataset Bike Sharing per jam dari UCI.
 - `app.py`: kode aplikasi Streamlit.
 - `model_bike.pkl`: model Machine Learning yang telah disimpan.
 - `fitur_bike.pkl`: daftar fitur yang digunakan model.
@@ -119,9 +127,18 @@ Keterangan:
 
 ## 📝 Kesimpulan
 
-Berdasarkan hasil pengujian, Random Forest Regressor memiliki performa lebih baik daripada Linear Regression dalam memprediksi jumlah penyewaan sepeda pada dataset yang digunakan. Model Random Forest memperoleh MAE sebesar 45,0257, RMSE sebesar 70,2705, dan R² sebesar 0,8982.
+Berdasarkan hasil pengujian, Random Forest Regressor memiliki performa lebih baik daripada Linear Regression dalam memprediksi jumlah penyewaan sepeda pada dataset yang digunakan. Model Random Forest memperoleh MAE sebesar 44,9908, RMSE sebesar 69,5573, dan R² sebesar 0,9005.
 
 Project ini menunjukkan tahapan penerapan Machine Learning, mulai dari pemuatan dan eksplorasi data hingga pelatihan, evaluasi, penyimpanan model, dan pembuatan aplikasi prediksi berbasis Streamlit.
+
+## 🔧 Riwayat Perbaikan
+
+Beberapa bagian notebook diperbaiki setelah ditinjau:
+
+1. **Pengurutan data kronologis.** Sebelumnya data diurutkan dengan `sort_values("dteday")`. Karena kolom tersebut hanya berisi tanggal, urutan jam dalam satu hari bisa berubah. Akibatnya, data latih berakhir di `instant` 13915 sedangkan data uji dimulai dari `instant` 13902, sehingga sebagian data uji ikut masuk ke data latih. Sekarang data diurutkan dengan `sort_values("instant")`, sehingga urutan per jam tetap terjaga dan batas latih-uji bersih. Akibatnya, nilai R² Random Forest naik dari 0,8982 menjadi 0,9005.
+2. **Logika pemilihan model berdasarkan R².** Sebelumnya operator yang dipakai adalah `<`, padahal R² yang lebih besar berarti model yang lebih baik. Sekarang menggunakan `>`.
+3. **Model yang disimpan sesuai hasil evaluasi.** Sebelumnya `model_bike.pkl` bisa berisi Linear Regression karena akibat bug pada poin 2. Sekarang notebook memeriksa bahwa model yang disimpan adalah model dengan R² tertinggi sebelum menyimpannya, dan mencetak nama model yang disimpan.
+4. **Perbaikan kecil.** Judul sub-bagian 9.2 dan 9.3 yang sebelumnya dobel sudah dirapikan.
 
 ## 📚 Referensi Dataset
 
